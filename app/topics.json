@@ -1,0 +1,14 @@
+{
+  "msa": {
+    "label": "MSA-FPT",
+    "description": "Chương trình thạc sĩ: ML · DL · NCKH · DSP · IVP · IoT · MLOps · Triết · Tâm lý",
+    "vaults": "vaults.json",
+    "projects": "../projects"
+  },
+  "topic-moi": {
+    "label": "Topic mới",
+    "description": "Khung trống để bắt đầu một second brain khác — đổi tên và viết note của bạn vào đây",
+    "vaults": "../topics/topic-moi/vaults.json",
+    "projects": "../topics/topic-moi/projects"
+  }
+}

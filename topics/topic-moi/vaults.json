@@ -1,0 +1,11 @@
+{
+  "bat-dau": {
+    "label": "Bắt đầu",
+    "dir": "vaults/bat-dau",
+    "type": "concept",
+    "color": "#84cc16",
+    "branches": {
+      "A": "Dựng topic của bạn"
+    }
+  }
+}

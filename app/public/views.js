@@ -14,13 +14,19 @@
   const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   const REPO_URL = 'https://github.com/tuanhuu3264/My-second-braind';
   const TAB_HASH = { cross: 'lien-mon', dash: 'dashboard', time: 'timeline' };
+  // thư mục thẻ project của topic đang mở (tính từ gốc repo)
+  function projectsPath() {
+    const s = window.SBStatic;
+    const t = s && s.topics.find((x) => x.id === s.topic);
+    return (s && s.idx && s.idx.topic && s.idx.topic.projectsPath) || (t && t.projectsPath) || 'projects';
+  }
 
   const V = { tab: 'learn', graph: null, dash: null, cyx: null, vaultColor: {}, filter: new Set(), crossOnly: false };
 
   const api = (path) =>
     (window.SBStatic && window.SBStatic.on)
       ? window.SBStatic.handle(path, {}, null)
-      : fetch(path);
+      : fetch(window.SBStatic ? window.SBStatic.withTopic(path) : path);
 
   // ───────────────────────────── chuyển tab ─────────────────────────────
   // keepHash = true khi lời gọi đến từ bộ định tuyến hash (hash đã đúng sẵn)
@@ -143,7 +149,7 @@
       if (vault === 'project') {
         // thẻ project không nằm trong vault nào → mở file gốc trên GitHub
         const a = el('a');
-        a.href = `${REPO_URL}/blob/main/projects/${slug}.md`;
+        a.href = `${REPO_URL}/blob/main/${projectsPath()}/${slug}.md`;
         a.target = '_blank';
         a.rel = 'noopener';
         a.click();

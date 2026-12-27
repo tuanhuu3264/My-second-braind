@@ -6,6 +6,7 @@ import { listNotes, readNote, writeNote, createNote, isValidSlug } from './lib/v
 import { importSlide, assembleNote } from './lib/import.js';
 import { loadAllNotes, loadProjects, buildGraph } from './lib/graph.js';
 import { buildDashboard, buildTimeline, search } from './lib/dashboard.js';
+import { loadTopics } from './lib/topics.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PUBLIC = join(__dirname, 'public');
@@ -269,28 +270,43 @@ export function createServer(vaultsInput, opts = {}) {
   });
 }
 
-// Đọc vaults.json, resolve "dir" tương đối so với thư mục app.
-async function loadVaults() {
-  const raw = await readFile(join(__dirname, 'vaults.json'), 'utf8');
-  const cfg = JSON.parse(raw);
-  const out = {};
-  for (const [id, v] of Object.entries(cfg)) {
-    out[id] = { ...v, dir: resolve(__dirname, v.dir) };
-  }
-  return out;
+// Nhiều topic trên một cổng: mỗi topic là một createServer() riêng (bộ vault + project
+// riêng); server ngoài chỉ đọc ?topic=<id> rồi chuyển request cho đúng topic.
+// Không có ?topic → topic đầu tiên, nên client cũ vẫn chạy như trước.
+export function createTopicServer(topics) {
+  if (!Array.isArray(topics) || !topics.length) throw new Error('createTopicServer: cần ít nhất 1 topic');
+  const handlers = new Map(topics.map((t) => [t.id, createServer(t.vaults, { projectsDir: t.projectsDir })]));
+  const listing = topics.map((t) => ({
+    id: t.id, label: t.label, description: t.description, projectsPath: t.projectsPath,
+    vaults: Object.keys(t.vaults).length,
+  }));
+  return http.createServer((req, res) => {
+    const url = new URL(req.url, 'http://x');
+    if (req.method === 'GET' && url.pathname === '/api/topics') return send(res, 200, { topics: listing });
+    const id = url.searchParams.get('topic') || topics[0].id;
+    const handler = handlers.get(id);
+    if (!handler) return send(res, 404, { error: `topic không tồn tại: ${id}` });
+    handler.emit('request', req, res);
+  });
 }
 
 // chạy trực tiếp
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  // NOTES_DIR = chế độ 1 vault (ghi đè vaults.json), giữ cho tương thích cũ.
-  const vaults = process.env.NOTES_DIR
-    ? { default: { label: 'Notes', dir: resolve(process.env.NOTES_DIR) } }
-    : await loadVaults();
   const port = Number(process.env.PORT) || 5173;
-  createServer(vaults).listen(port, () => {
-    console.log(`Second Brain App → http://localhost:${port}`);
-    for (const [id, v] of Object.entries(vaults)) {
-      console.log(`  · ${id.padEnd(8)} ${v.label} → ${v.dir}`);
-    }
-  });
+  if (process.env.NOTES_DIR) {
+    // NOTES_DIR = chế độ 1 vault (bỏ qua topics.json), giữ cho tương thích cũ.
+    const dir = resolve(process.env.NOTES_DIR);
+    createServer({ default: { label: 'Notes', dir } }).listen(port, () => {
+      console.log(`Second Brain App → http://localhost:${port}\n  · default  Notes → ${dir}`);
+    });
+  } else {
+    const topics = await loadTopics(__dirname);
+    createTopicServer(topics).listen(port, () => {
+      console.log(`Second Brain App → http://localhost:${port}`);
+      for (const t of topics) {
+        console.log(`\n▸ topic ${t.id} — ${t.label}`);
+        for (const [id, v] of Object.entries(t.vaults)) console.log(`  · ${id.padEnd(10)} ${v.label} → ${v.dir}`);
+      }
+    });
+  }
 }

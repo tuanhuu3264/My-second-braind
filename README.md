@@ -28,12 +28,34 @@ npm start       # → http://localhost:5173
 | Lệnh | Việc |
 |---|---|
 | `npm start` | Chạy web app (đọc + ghi) |
-| `npm test` | 69 test |
+| `npm test` | 75 test |
 | `npm run check` | Kiểm link gãy 3 vault chính |
 | `npm run build` | Đóng gói `dist/` tĩnh để deploy |
 
 **Bản tĩnh** (không cần Node): `npm run build` rồi phục vụ `dist/` qua HTTP — `npx serve ../dist`. App tự dò: không thấy `/api` thì đọc `index.json` và chuyển sang chế độ chỉ đọc.
 Đừng mở `dist/index.html` bằng `file://` — trình duyệt chặn `fetch()` qua giao thức file.
+
+## 🗂️ Topic — nhiều second brain trong một trang
+
+Ô **Topic** ở góc trên trái chuyển giữa các second brain độc lập: mỗi topic có bộ môn, đồ thị, dashboard, timeline và tìm kiếm riêng. Khai báo ở [`app/topics.json`](app/topics.json); topic đứng đầu là topic mở mặc định.
+
+| Topic | Nằm ở | Ghi chú |
+|---|---|---|
+| `msa` — MSA-FPT | `vaults/` · `projects/` · [`app/vaults.json`](app/vaults.json) | Kho gốc, giữ nguyên chỗ cũ |
+| `topic-moi` — Topic mới | [`topics/topic-moi/`](topics/topic-moi/) | Khung trống kèm 3 note hướng dẫn — đổi tên rồi viết note của bạn |
+
+**Thêm topic:** copy `topics/topic-moi/` thành `topics/<id>/`, sửa `vaults.json` trong đó (đường dẫn `dir` tính từ chính thư mục topic), rồi thêm một khối vào `app/topics.json`:
+
+```json
+"<id>": {
+  "label": "Tên topic",
+  "description": "Một dòng mô tả",
+  "vaults": "../topics/<id>/vaults.json",
+  "projects": "../topics/<id>/projects"
+}
+```
+
+Id chỉ gồm chữ thường, số, gạch nối đơn. Link tới note của topic không mặc định có thêm tiền tố: `…/#<topic>--<vault>-<slug>`. Bản build sinh `dist/topics.json` và `dist/topics/<id>/index.json`; server local nhận `?topic=<id>` trên mọi route `/api/*`.
 
 ## Host
 

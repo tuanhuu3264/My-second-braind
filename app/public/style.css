@@ -68,6 +68,13 @@ kbd { background:var(--panel-2); border:1px solid var(--line); border-radius:4px
 .brand { display:flex; align-items:center; gap:.45rem; font-weight:700; font-size:1rem; color:var(--ink);
   text-decoration:none; white-space:nowrap; letter-spacing:-.01em; }
 .brand-mark { font-size:1.25rem; }
+#topic-switch { display:flex; align-items:center; gap:.4rem; background:var(--accent-soft); border:1px solid transparent;
+  border-radius:9px; padding:0 .15rem 0 .6rem; min-width:0; cursor:pointer; }
+#topic-switch:hover, #topic-switch:focus-within { border-color:var(--accent); }
+#topic-switch .ts-k { font-size:.64rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--accent); }
+#topic-select { background:transparent; border:none; padding:.36rem .15rem; font-weight:600; color:var(--ink);
+  max-width:180px; min-width:0; text-overflow:ellipsis; outline:none; }
+#topic-select option { background:var(--panel); color:var(--ink); font-weight:400; }
 .tabs { display:flex; gap:2px; background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:3px; }
 .tabs button { display:flex; align-items:center; gap:.35rem; background:transparent; border:none;
   border-radius:7px; padding:.32rem .7rem; color:var(--ink-2); white-space:nowrap; }
@@ -349,6 +356,14 @@ body.col-resizing { cursor:col-resize; user-select:none; }
 /* ══════════════════════════════════════════════════════════════════
    RESPONSIVE
    ══════════════════════════════════════════════════════════════════ */
+.top-actions button, .search-btn .lbl { white-space:nowrap; }
+#topic-switch { flex:0 0 auto; }
+/* chế độ đọc-ghi có thêm 2 nút → thu gọn sớm hơn để thanh trên không vỡ dòng */
+@media (max-width:1560px) {
+  html:not(.static-mode) .top-actions .btn.ghost .lbl { display:none; }
+  html:not(.static-mode) .search-btn { min-width:150px; }
+  html:not(.static-mode) .search-btn kbd { display:none; }
+}
 @media (max-width:1280px) {
   .top-actions .btn.ghost .lbl { display:none; }
   .search-btn { min-width:150px; }
@@ -365,6 +380,10 @@ body.col-resizing { cursor:col-resize; user-select:none; }
   :root { --topbar-h:auto; }
   #topbar { flex-wrap:wrap; height:auto; padding:.45rem .6rem; gap:.4rem .5rem; }
   .brand-text { display:none; }
+  #topic-switch .ts-k { display:none; }
+  #topic-switch { padding-left:.3rem; }
+  #topic-select { max-width:120px; }
+  .top-actions .btn.ghost { padding:.38rem .35rem; }
   .tabs { order:3; flex:1 0 100%; }
   .tabs button { flex:1; justify-content:center; padding:.38rem .3rem; font-size:.8rem; }
   .top-actions { margin-left:auto; }

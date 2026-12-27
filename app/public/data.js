@@ -20,14 +20,71 @@
 
   const READONLY = fake({ error: 'Chế độ chỉ đọc — không có server' }, false, 405);
 
+  // ── topic: mỗi topic là một second brain độc lập ──
+  // Hash của topic KHÔNG mặc định có tiền tố "<topic>--" (vd #topic-moi--bat-dau-xyz);
+  // topic mặc định giữ hash trần (#dl-vit) để link cũ vẫn đúng.
+  const TOPIC_KEY = 'sb.topic';
+  S.topics = [];      // [{id, label, description, ...}] — rỗng nếu kho chỉ có 1 topic
+  S.topic = null;     // id topic đang mở
+  S.splitHash = function splitHash(raw) {
+    let h = '';
+    try { h = decodeURIComponent(String(raw || '').replace(/^#/, '')); } catch { /* hash hỏng */ }
+    const i = h.indexOf('--');
+    return i > 0 ? { topic: h.slice(0, i), rest: h.slice(i + 2) } : { topic: null, rest: h };
+  };
+  S.isDefaultTopic = () => !S.topics.length || S.topic === S.topics[0].id;
+  S.hashPrefix = () => (S.isDefaultTopic() ? '' : S.topic + '--');
+  // Topic mà một hash trỏ tới: có tiền tố → topic đó; hash trần khác rỗng → topic mặc định.
+  S.topicOfHash = function topicOfHash(raw) {
+    if (!S.topics.length) return null;
+    const { topic, rest } = S.splitHash(raw);
+    if (topic) return S.topics.some((t) => t.id === topic) ? topic : null;
+    return rest ? S.topics[0].id : null;
+  };
+  function pickTopic() {
+    if (!S.topics.length) return null;
+    const fromHash = S.topicOfHash(location.hash);
+    if (fromHash) return fromHash;
+    let saved = null;
+    try { saved = localStorage.getItem(TOPIC_KEY); } catch { /* storage bị chặn */ }
+    return S.topics.some((t) => t.id === saved) ? saved : S.topics[0].id;
+  }
+  // Đổi topic = nạp lại trang ở topic mới (mọi trạng thái đều thuộc về một topic).
+  S.switchTopic = function switchTopic(id, rest) {
+    if (!S.topics.some((t) => t.id === id)) return;
+    try { localStorage.setItem(TOPIC_KEY, id); } catch { /* storage bị chặn */ }
+    const prefix = id === S.topics[0].id ? '' : id + '--';
+    const h = prefix + (rest || '');
+    try { history.replaceState(null, '', h ? '#' + h : location.pathname + location.search); }
+    catch { location.hash = h; }
+    location.reload();
+  };
+  // Thêm ?topic= vào lời gọi API khi chạy với server.
+  S.withTopic = function withTopic(path) {
+    if (!S.topic || S.isDefaultTopic()) return path;
+    return path + (path.includes('?') ? '&' : '?') + 'topic=' + encodeURIComponent(S.topic);
+  };
+
   S.boot = async function boot() {
     try {
-      const r = await fetch('/api/vaults', { cache: 'no-store' });
+      const rt = await fetch('/api/topics', { cache: 'no-store' });
+      if (rt.ok) {
+        S.topics = (await rt.json()).topics || [];
+        S.topic = pickTopic();
+      }
+      const r = await fetch(S.withTopic('/api/vaults'), { cache: 'no-store' });
       if (r.ok) { S.on = false; return { mode: 'server', vaults: (await r.json()).vaults || [] }; }
     } catch { /* không có server → thử chế độ tĩnh */ }
 
     try {
-      const r = await fetch('index.json', { cache: 'no-store' });
+      S.topics = [];
+      try {
+        const rt = await fetch('topics.json', { cache: 'no-store' });
+        if (rt.ok) S.topics = await rt.json();
+      } catch { /* bản build cũ không có topics.json → 1 topic */ }
+      S.topic = pickTopic();
+      const meta = S.topics.find((t) => t.id === S.topic);
+      const r = await fetch((meta && meta.index) || 'index.json', { cache: 'no-store' });
       if (!r.ok) throw new Error('no index');
       S.idx = await r.json();
       S.on = true;

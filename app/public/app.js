@@ -27,7 +27,8 @@ function api(path, opts) {
     return window.SBStatic.handle(path, opts, state.vault);
   }
   const sep = path.includes('?') ? '&' : '?';
-  return fetch(state.vault ? `${path}${sep}vault=${encodeURIComponent(state.vault)}` : path, opts);
+  const url = state.vault ? `${path}${sep}vault=${encodeURIComponent(state.vault)}` : path;
+  return fetch(window.SBStatic ? window.SBStatic.withTopic(url) : url, opts);
 }
 
 // Nạp cấu hình nhánh của vault đang chọn (tên hiển thị + màu theo thứ tự).
@@ -41,11 +42,17 @@ function applyVaultConfig() {
     state.branchColor[key] = BRANCH_PALETTE[i % BRANCH_PALETTE.length];
   });
   const name = (v && v.label) || 'Second Brain';
-  document.title = `${name} · Second Brain`;
+  const topic = currentTopic();
+  document.title = `${name} · ${topic ? topic.label + ' · ' : ''}Second Brain`;
   const dot = $('#vault-dot');
   if (dot) dot.style.background = (v && v.color) || 'var(--accent)';
 }
 const currentVault = () => state.vaults.find((x) => x.id === state.vault) || null;
+// topic đang mở (null nếu kho chỉ có một topic)
+const SB = () => window.SBStatic || null;
+const currentTopic = () => { const s = SB(); return (s && s.topics.find((t) => t.id === s.topic)) || null; };
+// khoá localStorage nhớ môn đang chọn — mỗi topic nhớ riêng
+const vaultKey = () => { const s = SB(); return s && s.topic && !s.isDefaultTopic() ? `${VAULT_KEY}.${s.topic}` : VAULT_KEY; };
 
 // ---------- toast ----------
 function toast(msg, type = '') {
@@ -398,7 +405,9 @@ function backlinksHtml(slug) {
 
 // hash dạng  #<vault>-<slug>  (chỉ chữ, số, gạch nối → chép link gửi người khác được)
 function setHash(h) {
-  try { history.replaceState(null, '', h ? '#' + h : location.pathname + location.search); } catch { /* sandbox */ }
+  const s = SB();
+  const full = (s ? s.hashPrefix() : '') + (h || '');
+  try { history.replaceState(null, '', full ? '#' + full : location.pathname + location.search); } catch { /* sandbox */ }
 }
 function setMobilePanel(name) {
   document.body.dataset.mpanel = name;
@@ -487,6 +496,7 @@ function renderWelcome() {
   viewer.innerHTML = `<div class="welcome">
     <div class="w-kicker"><span class="vdot" style="background:${esc((v && v.color) || '#7aa2f7')}"></span>Môn đang chọn</div>
     <h1>${esc(v ? v.label : 'Second Brain')}</h1>
+    ${state.vaults.length ? '' : '<p class="w-sub">Topic này chưa có môn nào. Khai báo môn trong file <code>vaults.json</code> của topic rồi thêm note vào thư mục tương ứng.</p>'}
     <p class="w-sub">${total} note nguyên tử, xếp theo lộ trình ${Object.keys(groups).length} nhánh. Chọn một note ở cột lộ trình hoặc trên đồ thị để đọc.</p>
     <div class="w-stats">
       <div class="w-stat"><b>${total}</b><span>note</span></div>
@@ -867,10 +877,32 @@ function renderVaultSwitcher() {
   box.hidden = false;
 }
 
+// ---------- topic switcher ----------
+// Mỗi topic là một second brain riêng (môn, đồ thị, dashboard, tìm kiếm riêng).
+function renderTopicSwitcher() {
+  const s = SB();
+  const box = $('#topic-switch');
+  const sel = $('#topic-select');
+  if (!s || !box || !sel || s.topics.length < 2) return;
+  sel.innerHTML = '';
+  for (const t of s.topics) {
+    const o = document.createElement('option');
+    o.value = t.id;
+    o.textContent = t.label;
+    if (t.description) o.title = t.description;
+    sel.appendChild(o);
+  }
+  sel.value = s.topic;
+  const cur = currentTopic();
+  box.title = `Đổi topic${cur && cur.description ? ' — đang mở: ' + cur.description : ''}`;
+  sel.onchange = () => s.switchTopic(sel.value, '');
+  box.hidden = false;
+}
+
 async function switchVault(id) {
   if (id === state.vault) return;
   state.vault = id;
-  try { localStorage.setItem(VAULT_KEY, id); } catch { /* storage bị chặn */ }
+  try { localStorage.setItem(vaultKey(), id); } catch { /* storage bị chặn */ }
   // đổi vault → note đang mở không còn ý nghĩa
   state.current = null;
   state.raw = '';
@@ -930,8 +962,11 @@ document.querySelectorAll('#mnav [data-mpanel]').forEach((b) => {
 // ---------- định tuyến theo hash ----------
 const TAB_HASH = { 'lien-mon': 'cross', dashboard: 'dash', timeline: 'time' };
 async function route() {
-  let h = '';
-  try { h = decodeURIComponent(location.hash.slice(1)); } catch { return; }
+  const s = SB();
+  // hash trỏ sang topic khác (bấm link, sửa địa chỉ) → nạp lại ở topic đó
+  const target = s ? s.topicOfHash(location.hash) : null;
+  if (target && target !== s.topic) return s.switchTopic(target, s.splitHash(location.hash).rest);
+  const h = s ? s.splitHash(location.hash).rest : decodeURIComponent(location.hash.slice(1));
   if (!h) return;
   if (TAB_HASH[h]) { if (window.SBViews) window.SBViews.setTab(TAB_HASH[h]); return; }
   // vault id dài nhất khớp trước, phòng khi id này là tiền tố của id kia
@@ -954,10 +989,11 @@ async function init() {
     mode = boot ? boot.mode : 'server';
     state.vaults = vaults;
     let saved = null;
-    try { saved = localStorage.getItem(VAULT_KEY); } catch { /* storage bị chặn */ }
+    try { saved = localStorage.getItem(vaultKey()); } catch { /* storage bị chặn */ }
     state.vault = vaults.some((v) => v.id === saved) ? saved : (vaults[0] && vaults[0].id) || null;
     applyVaultConfig();
     renderVaultSwitcher();
+    renderTopicSwitcher();
   } catch {
     // server kiểu cũ (1 vault, không có /api/vaults) → vẫn chạy được
   }
