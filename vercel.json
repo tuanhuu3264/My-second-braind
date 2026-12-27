@@ -1,0 +1,7 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "echo 'khong can cai dependency cho ban build tinh'",
+  "buildCommand": "cd app && node scripts/build-index.mjs && cd .. && mkdir -p dist/app-bien-chung && cp app-bien-chung/index.html app-bien-chung/data.js app-bien-chung/README.md dist/app-bien-chung/",
+  "outputDirectory": "dist"
+}

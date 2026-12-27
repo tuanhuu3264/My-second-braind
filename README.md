@@ -2,9 +2,10 @@
 
 Kho kiến thức gộp của toàn bộ chương trình học, kèm web app để xem đồ thị liên môn và theo dõi tiến độ.
 
-**378 note · 6 vault · 9 project · 2081 cạnh đồ thị · 131 cạnh liên môn**
+**467 note · 9 vault · 10 project · 2810 cạnh đồ thị · 304 cạnh liên môn**
 
-**🌐 Xem online (bản chỉ đọc): https://haihpse150218.github.io/My-second-braind/**
+**🌐 Xem online (bản chỉ đọc): https://tuanhuu3264.github.io/My-second-braind/** — xem mục [Host](#host) bên dưới để bật.
+Bản gốc của kho: https://haihpse150218.github.io/My-second-braind/
 
 **Repo liên quan** — kho này là *thẻ tham chiếu*, code thật nằm ở các repo riêng:
 [machine-learning](https://github.com/haihpse150218/machine-learning) (nguồn gốc kho + app) ·
@@ -34,6 +35,17 @@ npm start       # → http://localhost:5173
 **Bản tĩnh** (không cần Node): `npm run build` rồi phục vụ `dist/` qua HTTP — `npx serve ../dist`. App tự dò: không thấy `/api` thì đọc `index.json` và chuyển sang chế độ chỉ đọc.
 Đừng mở `dist/index.html` bằng `file://` — trình duyệt chặn `fetch()` qua giao thức file.
 
+## Host
+
+Bản build là trang tĩnh thuần (`dist/`), không cần server. Hai cách, chọn một:
+
+| Cách | Làm gì | Kết quả |
+|---|---|---|
+| **GitHub Pages** | Repo → *Settings → Pages → Source: **GitHub Actions***. Workflow [`deploy-pages.yml`](.github/workflows/deploy-pages.yml) tự build + deploy mỗi lần push `main`. | `https://<user>.github.io/My-second-braind/` |
+| **Vercel** | *Add New → Project → Import* repo này. [`vercel.json`](vercel.json) đã khai sẵn lệnh build và thư mục `dist`, không phải chỉnh gì. | `https://<project>.vercel.app/` |
+
+Link tới từng note chép được: `…/#<vault>-<slug>` (vd `#dl-vit`), tab thì `#lien-mon` · `#dashboard` · `#timeline`.
+
 ## ⚖️ App Bàn biện chứng — không cần Node
 
 Máy không có Node vẫn dùng được: app tĩnh một file, mở bằng double-click.
@@ -56,16 +68,18 @@ python serve.py     # hoặc double-click run.bat
 
 Trang tương tác một file, 7 bước: ảnh là bảng số → CNN → YOLO → attention → ViT → DETR/RT-DETR → chọn YOLO hay RT-DETR. Mỗi khái niệm trỏ về note tương ứng trong vault `dl`.
 
-**🌐 Xem online: https://haihpse150218.github.io/My-second-braind/learn-vision/** · hoặc mở [`app/public/learn-vision/index.html`](app/public/learn-vision/index.html) bằng trình duyệt.
+**🌐 Xem online: https://tuanhuu3264.github.io/My-second-braind/learn-vision/** · hoặc mở [`app/public/learn-vision/index.html`](app/public/learn-vision/index.html) bằng trình duyệt.
 
 ## 4 tab
 
 | Tab | Dùng để |
 |---|---|
-| 🎓 **Học** | Đọc note theo lộ trình từng môn — sidebar, đồ thị phụ thuộc, trình đọc, sửa tại chỗ |
+| 🎓 **Học** | Đọc note theo lộ trình từng môn — sidebar, đồ thị phụ thuộc, trình đọc (backlink, link liên môn `[[vault/slug]]`), sửa tại chỗ |
 | 🌉 **Liên môn** | Đồ thị gộp mọi vault. Bật *"chỉ cạnh liên môn"* để thấy chỗ các môn chạm nhau |
 | 📊 **Dashboard** | Tiến độ từng vault/nhánh · gợi ý học tiếp · note mồ côi · link gãy |
 | 🕒 **Timeline** | Số note viết theo tháng, tô màu theo môn |
+
+Giao diện sáng / tối (nút 🌙 góc phải), dùng được trên điện thoại (thanh *Lộ trình · Đồ thị · Đọc* ở đáy).
 
 `Ctrl+K` — tìm toàn kho (tiêu đề · tag · nội dung, bỏ dấu tiếng Việt: gõ `dao ham` ra `đạo hàm`).
 

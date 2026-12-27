@@ -3,42 +3,66 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>🧠 Second Brain — ML</title>
+  <title>Second Brain — MSA-FPT</title>
+  <meta name="claude:search" content="Second Brain là kho ghi chú học tập dạng atomic note cho nhiều môn (Machine Learning, Deep Learning, xử lý tín hiệu, xử lý ảnh, IoT, MLOps, triết học). Người xem đọc note theo lộ trình từng môn, xem đồ thị phụ thuộc và đồ thị liên môn, theo dõi dashboard tiến độ, timeline và tìm kiếm toàn kho. Giao diện ba cột: lộ trình, đồ thị, trình đọc; có chế độ sáng/tối. Còn gọi là knowledge base, digital garden, zettelkasten." />
+  <meta name="description" content="Second Brain — kho atomic note liên môn (ML · DL · DSP · IVP · IoT · MLOps · NCKH · Triết), kèm đồ thị kiến thức và dashboard tiến độ." />
+  <meta name="color-scheme" content="dark light" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%A7%A0%3C/text%3E%3C/svg%3E" />
+  <script>
+    // Đặt theme TRƯỚC khi vẽ để không nháy màu.
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem('sb.theme'); } catch (e) {}
+      if (t !== 'light' && t !== 'dark') {
+        t = window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      }
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
   <link rel="stylesheet" href="vendor/katex/katex.min.css" />
   <link rel="stylesheet" href="style.css" />
 </head>
-<body>
+<body data-tab="learn" data-mpanel="list">
   <header id="topbar">
-    <span class="brand">🧠 Second Brain</span>
-    <div id="view-tabs" class="seg" title="Chế độ xem">
-      <button data-tab="learn" class="active">🎓 Học</button>
-      <button data-tab="cross">🌉 Liên môn</button>
-      <button data-tab="dash">📊 Dashboard</button>
-      <button data-tab="time">🕒 Timeline</button>
-    </div>
-    <div id="vault-switch" class="seg" title="Chọn môn" hidden></div>
-    <div id="overall" title="Tiến độ tổng">
+    <a class="brand" href="./" title="Second Brain"><span class="brand-mark">🧠</span><span class="brand-text">Second Brain</span></a>
+    <nav id="view-tabs" class="tabs" aria-label="Chế độ xem">
+      <button data-tab="learn" class="active"><span class="ico">🎓</span><span class="lbl">Học</span></button>
+      <button data-tab="cross"><span class="ico">🌉</span><span class="lbl">Liên môn</span></button>
+      <button data-tab="dash"><span class="ico">📊</span><span class="lbl">Dashboard</span></button>
+      <button data-tab="time"><span class="ico">🕒</span><span class="lbl">Timeline</span></button>
+    </nav>
+    <div id="overall" title="Tiến độ môn đang chọn">
       <div class="ov-bar"><i id="ov-fill"></i></div>
       <span id="ov-label">…</span>
     </div>
     <div class="top-actions">
-      <button id="btn-bienchung" title="Bàn biện chứng — 15 lăng kính soi một vấn đề" onclick="location.href='app-bien-chung/index.html'">⚖️ Bàn biện chứng</button>
-      <button id="btn-gsearch" title="Tìm toàn kho (Ctrl+K)">🔎 Tìm toàn kho</button>
+      <button id="btn-gsearch" class="search-btn" title="Tìm toàn kho (Ctrl+K)">
+        <span class="ico">🔎</span><span class="lbl">Tìm toàn kho</span><kbd>Ctrl K</kbd>
+      </button>
+      <a id="btn-bienchung" class="btn ghost" href="app-bien-chung/index.html" title="Bàn biện chứng — 15 lăng kính soi một vấn đề"><span class="ico">⚖️</span><span class="lbl">Biện chứng</span></a>
+      <a id="btn-vision" class="btn ghost" href="learn-vision/index.html" title="Trang học: CNN, YOLO và Transformer nhìn ảnh thế nào"><span class="ico">👁️</span><span class="lbl">Learn vision</span></a>
       <button id="btn-import" class="rw-only">📄 Nhập slide</button>
-      <button id="btn-new" class="rw-only">＋ Note mới</button>
+      <button id="btn-new" class="rw-only primary">＋ Note mới</button>
+      <span id="ro-badge" class="badge" title="Bản tĩnh: đọc từ index.json, không ghi được" hidden>chỉ đọc</span>
+      <button id="btn-theme" class="icon-btn" title="Đổi giao diện sáng / tối" aria-label="Đổi giao diện sáng / tối">🌙</button>
     </div>
   </header>
   <input id="import-file" type="file" accept="application/pdf,.pdf" hidden />
+
   <main id="main-learn">
     <aside id="sidebar">
       <div id="sidebar-tools">
-        <input id="search" type="search" placeholder="🔍 Tìm note…  ( / )" autocomplete="off" />
+        <div id="vault-switch" hidden>
+          <span id="vault-dot" class="vdot"></span>
+          <select id="vault-select" aria-label="Chọn môn" title="Chọn môn"></select>
+        </div>
+        <input id="search" type="search" placeholder="Lọc note trong môn…  ( / )" autocomplete="off" />
         <div id="filters">
           <button class="chip active" data-status="all">Tất cả</button>
-          <button class="chip" data-status="⬜">⬜</button>
-          <button class="chip" data-status="🟡">🟡</button>
-          <button class="chip" data-status="✅">✅</button>
-          <button class="chip" data-status="🔁">🔁</button>
+          <button class="chip" data-status="⬜" title="Chưa học"><i class="st st-todo"></i>Chưa</button>
+          <button class="chip" data-status="🟡" title="Đang học"><i class="st st-learning"></i>Đang</button>
+          <button class="chip" data-status="✅" title="Đã nắm"><i class="st st-done"></i>Nắm</button>
+          <button class="chip" data-status="🔁" title="Cần ôn"><i class="st st-review"></i>Ôn</button>
         </div>
       </div>
       <div id="sidebar-list"><div class="loading">Đang tải…</div></div>
@@ -55,10 +79,10 @@
       <div id="cy"></div>
       <div id="graph-legend">
         <div class="lg-row"><b>Trạng thái</b></div>
-        <div class="lg-row"><span class="dot" style="background:#565f89"></span>Chưa học</div>
-        <div class="lg-row"><span class="dot" style="background:#e0af68"></span>Đang học</div>
-        <div class="lg-row"><span class="dot" style="background:#9ece6a"></span>Đã nắm</div>
-        <div class="lg-row"><span class="dot" style="background:#7dcfff"></span>Cần ôn</div>
+        <div class="lg-row"><i class="st st-todo"></i>Chưa học</div>
+        <div class="lg-row"><i class="st st-learning"></i>Đang học</div>
+        <div class="lg-row"><i class="st st-done"></i>Đã nắm</div>
+        <div class="lg-row"><i class="st st-review"></i>Cần ôn</div>
         <div class="lg-row lg-sep"><span class="ln solid"></span>thứ tự đọc</div>
         <div class="lg-row"><span class="ln dash"></span>liên kết</div>
       </div>
@@ -66,8 +90,12 @@
     <div class="resizer" data-resize="right" title="Kéo để chỉnh rộng"></div>
     <section id="pane">
       <div id="pane-head">
-        <h2 id="note-title">Chọn một note</h2>
+        <div class="pane-title">
+          <h2 id="note-title">Chọn một note</h2>
+          <div id="note-meta" hidden></div>
+        </div>
         <div class="pane-actions">
+          <button id="btn-copylink" class="icon-btn" title="Chép link tới note này" hidden>🔗</button>
           <select id="status-select" title="Trạng thái">
             <option value="⬜">⬜ Chưa học</option>
             <option value="🟡">🟡 Đang học</option>
@@ -75,14 +103,10 @@
             <option value="🔁">🔁 Cần ôn</option>
           </select>
           <button id="btn-edit">✏️ Sửa</button>
-          <button id="btn-save" hidden>💾 Lưu</button>
+          <button id="btn-save" class="primary" hidden>💾 Lưu</button>
         </div>
       </div>
-      <article id="viewer"><div class="empty-state">
-        <div class="es-icon">🧠</div>
-        <p>Chọn một note ở cột trái để bắt đầu học.</p>
-        <p class="es-tip">Mẹo: dùng <kbd>←</kbd> <kbd>→</kbd> để chuyển note theo lộ trình, <kbd>/</kbd> để tìm, <kbd>E</kbd> để sửa.</p>
-      </div></article>
+      <article id="viewer"></article>
       <textarea id="editor" hidden spellcheck="false"></textarea>
       <nav id="note-nav" hidden>
         <button id="nav-prev" class="nav-btn">‹ Trước</button>
@@ -91,6 +115,13 @@
       </nav>
     </section>
   </main>
+
+  <!-- thanh chuyển panel trên điện thoại (chỉ hiện ở tab Học) -->
+  <nav id="mnav" aria-label="Chuyển khung">
+    <button data-mpanel="list" class="active"><span class="ico">📚</span>Lộ trình</button>
+    <button data-mpanel="graph"><span class="ico">🕸️</span>Đồ thị</button>
+    <button data-mpanel="read"><span class="ico">📖</span>Đọc</button>
+  </nav>
 
   <!-- ── các view GỘP MỌI VAULT (views.js) ────────────────────────────── -->
   <section id="xview" hidden>
@@ -104,10 +135,10 @@
       <div id="xcy"></div>
       <div id="xgraph-legend">
         <div class="lg-row"><b>Đồ thị liên môn</b></div>
-        <div class="lg-row"><span class="ln" style="background:#ff9e64;height:3px"></span>cạnh liên môn</div>
-        <div class="lg-row"><span class="ln" style="background:#3b4261"></span>cạnh trong cùng môn</div>
-        <div class="lg-row"><span class="dot" style="background:#f7768e;border-radius:2px;transform:rotate(45deg)"></span>thẻ project</div>
-        <div class="lg-row"><span class="dot" style="background:transparent;border:2px solid #9ece6a"></span>đã nắm</div>
+        <div class="lg-row"><span class="ln ln-cross"></span>cạnh liên môn</div>
+        <div class="lg-row"><span class="ln ln-same"></span>cạnh trong cùng môn</div>
+        <div class="lg-row"><span class="dot dot-project"></span>thẻ project</div>
+        <div class="lg-row"><span class="dot dot-done"></span>đã nắm</div>
         <div class="lg-row lg-sep">Rê chuột để soi vùng · bấm để mở note</div>
       </div>
     </div>
@@ -131,7 +162,7 @@
   <div id="gsearch" hidden>
     <div class="gs-box">
       <div class="gs-head">
-        <input id="gsearch-input" type="search" placeholder="🔎 Tìm trong toàn bộ kho — tiêu đề, tag, nội dung…" autocomplete="off" />
+        <input id="gsearch-input" type="search" placeholder="Tìm trong toàn bộ kho — tiêu đề, tag, nội dung…" autocomplete="off" />
         <button id="gsearch-close" title="Đóng (Esc)">✕</button>
       </div>
       <div id="gsearch-results"></div>
@@ -147,7 +178,7 @@
       <div id="import-body"></div>
       <div class="modal-foot">
         <span id="import-status"></span>
-        <button id="import-save" hidden>💾 Lưu các note đã chọn</button>
+        <button id="import-save" class="primary" hidden>💾 Lưu các note đã chọn</button>
       </div>
     </div>
   </div>

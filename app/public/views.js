@@ -11,7 +11,11 @@
   };
   const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-  const V = { tab: 'learn', graph: null, dash: null, cyx: null, vaultColor: {}, filter: new Set() };
+  const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const REPO_URL = 'https://github.com/tuanhuu3264/My-second-braind';
+  const TAB_HASH = { cross: 'lien-mon', dash: 'dashboard', time: 'timeline' };
+
+  const V = { tab: 'learn', graph: null, dash: null, cyx: null, vaultColor: {}, filter: new Set(), crossOnly: false };
 
   const api = (path) =>
     (window.SBStatic && window.SBStatic.on)
@@ -19,8 +23,13 @@
       : fetch(path);
 
   // ───────────────────────────── chuyển tab ─────────────────────────────
-  function setTab(tab) {
+  // keepHash = true khi lời gọi đến từ bộ định tuyến hash (hash đã đúng sẵn)
+  function setTab(tab, keepHash) {
     V.tab = tab;
+    document.body.dataset.tab = tab;
+    if (!keepHash && window.SBApp) {
+      window.SBApp.setHash(tab === 'learn' ? window.SBApp.currentHash() : TAB_HASH[tab]);
+    }
     for (const b of document.querySelectorAll('#view-tabs button')) {
       b.classList.toggle('active', b.dataset.tab === tab);
     }
@@ -70,11 +79,14 @@
       box.appendChild(b);
     }
     const only = el('button', 'chip ghost', '🌉 chỉ cạnh liên môn');
-    only.onclick = () => { only.classList.toggle('active'); drawGraph(only.classList.contains('active')); };
+    only.onclick = () => { only.classList.toggle('active'); V.crossOnly = only.classList.contains('active'); drawGraph(); };
     box.appendChild(only);
   }
 
-  function drawGraph(crossOnly = false) {
+  function drawGraph() {
+    const crossOnly = V.crossOnly;
+    const C = { ink: cssVar('--ink'), edge: cssVar('--edge'), cross: cssVar('--orange'),
+      done: cssVar('--green'), hot: cssVar('--blue') };
     const nodes = V.graph.nodes.filter((n) => V.filter.has(n.vault));
     const keep = new Set(nodes.map((n) => n.id));
     let edges = V.graph.edges.filter((e) => keep.has(e.source) && keep.has(e.target));
@@ -104,23 +116,23 @@
       style: [
         { selector: 'node', style: {
           'background-color': 'data(color)', width: 14, height: 14,
-          label: 'data(label)', 'font-size': 7, color: '#c0caf5',
+          label: 'data(label)', 'font-size': 7, color: C.ink,
           'text-valign': 'bottom', 'text-margin-y': 3, 'text-max-width': 90,
           'text-wrap': 'ellipsis', 'text-opacity': 0, 'border-width': 0,
         } },
         { selector: 'node[type="project"]', style: { shape: 'diamond', width: 20, height: 20 } },
-        { selector: 'node[status="done"]', style: { 'border-width': 2, 'border-color': '#9ece6a' } },
+        { selector: 'node[status="done"]', style: { 'border-width': 2, 'border-color': C.done } },
         { selector: 'edge', style: {
-          width: 0.6, 'line-color': '#3b4261', 'curve-style': 'haystack', opacity: 0.5,
+          width: 0.6, 'line-color': C.edge, 'curve-style': 'haystack', opacity: 0.5,
         } },
         // cạnh liên môn: đậm, sáng, có mũi tên — đây là thứ đáng nhìn nhất
         { selector: 'edge[cross="true"]', style: {
-          width: 2, 'line-color': '#ff9e64', opacity: 1, 'curve-style': 'bezier',
-          'target-arrow-shape': 'triangle', 'target-arrow-color': '#ff9e64', 'arrow-scale': 0.7,
+          width: 2, 'line-color': C.cross, opacity: 1, 'curve-style': 'bezier',
+          'target-arrow-shape': 'triangle', 'target-arrow-color': C.cross, 'arrow-scale': 0.7,
         } },
         { selector: '.dim', style: { opacity: 0.06, 'text-opacity': 0 } },
         { selector: '.hot', style: { 'text-opacity': 1, width: 22, height: 22, 'z-index': 99 } },
-        { selector: 'edge.hot', style: { width: 2.5, 'line-color': '#7dcfff', opacity: 1 } },
+        { selector: 'edge.hot', style: { width: 2.5, 'line-color': C.hot, opacity: 1 } },
       ],
       layout: { name: 'cose', animate: false, nodeRepulsion: 9000, idealEdgeLength: 55, gravity: 0.6, numIter: 700 },
       wheelSensitivity: 0.25,
@@ -128,7 +140,15 @@
 
     V.cyx.on('tap', 'node', (ev) => {
       const [vault, slug] = ev.target.id().split('/');
-      if (vault === 'project') { window.open(`../projects/${slug}.md`, '_blank'); return; }
+      if (vault === 'project') {
+        // thẻ project không nằm trong vault nào → mở file gốc trên GitHub
+        const a = el('a');
+        a.href = `${REPO_URL}/blob/main/projects/${slug}.md`;
+        a.target = '_blank';
+        a.rel = 'noopener';
+        a.click();
+        return;
+      }
       if (window.SBApp) window.SBApp.gotoNote(vault, slug);
     });
     V.cyx.on('mouseover', 'node', (ev) => {
@@ -242,7 +262,7 @@
 
   function stackBar(counts, total) {
     const bar = el('div', 'stack');
-    const COLOR = { done: '#9ece6a', learning: '#e0af68', review: '#7dcfff', todo: '#565f89' };
+    const COLOR = { done: 'var(--green)', learning: 'var(--yellow)', review: 'var(--blue)', todo: 'var(--todo)' };
     for (const k of ['done', 'learning', 'review', 'todo']) {
       if (!counts[k]) continue;
       const s = el('i');
@@ -297,7 +317,7 @@
       for (const [vault, arr] of Object.entries(t.vaults)) {
         const b = el('div', 'tl-b');
         b.style.width = `${(arr.length / max) * 100}%`;
-        b.style.background = colors[vault] || '#7aa2f7';
+        b.style.background = colors[vault] || 'var(--accent)';
         b.title = `${vault}: ${arr.length} note`;
         b.textContent = arr.length >= 6 ? `${vault} ${arr.length}` : '';
         bars.appendChild(b);
@@ -372,7 +392,10 @@
     });
   }
 
-  window.SBViews = { init, setTab };
+  // đổi theme → cytoscape phải dựng lại vì màu là giá trị tĩnh trong style
+  function refreshTheme() { if (V.graph && V.tab === 'cross') drawGraph(); else if (V.cyx) { V.cyx.destroy(); V.cyx = null; V.graph = null; } }
+
+  window.SBViews = { init, setTab, refreshTheme };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();

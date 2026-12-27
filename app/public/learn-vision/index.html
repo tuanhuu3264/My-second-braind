@@ -212,7 +212,7 @@ details p{margin:6px 0 8px;color:var(--mute)}
 <li>Một ảnh 640 × 640 đưa vào YOLO là 640 × 640 × 3 = <b>1.228.800 số</b>. Việc của model là biến đống số đó thành "có xe hơi ở góc trái".</li>
 </ol>
 <p>Bấm từng kênh để xem bảng số của kênh đó. Kênh R của phần quả táo có số lớn (nhiều đỏ), kênh G của chiếc lá có số lớn.</p>
-<p class="more">Đọc thêm trong second brain: <a href="https://github.com/haihpse150218/My-second-braind/blob/HEAD/vaults/ivp/tich-chap-2d.md">ivp/tich-chap-2d</a></p>
+<p class="more">Đọc thêm trong second brain: <a href="../#ivp-tich-chap-2d">ivp/tich-chap-2d</a></p>
 </div>
 <div class="stage">
 <div class="ctl" id="chBtns"></div>
@@ -279,7 +279,7 @@ details p{margin:6px 0 8px;color:var(--mute)}
 <p>Một nơ-ron ở tầng 1 chỉ "thấy" vùng 3 × 3 pixel, quá nhỏ để nhận ra một chiếc xe. Nơ-ron ở tầng 2 đọc 3 × 3 ô của tầng 1, mỗi ô lại thấy 3 × 3 pixel, nên nó thấy vùng 5 × 5. Vùng nhìn thấy này gọi là <button class="k" data-k="rf">receptive field</button>.</p>
 <p>Với kernel 3 × 3, stride 1, sau L tầng vùng nhìn thấy là <b>(2L + 1) × (2L + 1)</b>. Pooling và stride 2 làm vùng này lớn nhanh hơn nhiều. Vì vậy tầng nông học cạnh và góc, tầng giữa học bánh xe hay mắt, tầng sâu học "xe hơi" hay "khuôn mặt".</p>
 <p><b>Điểm yếu cần nhớ</b> (để hiểu vì sao Transformer ra đời): muốn liên hệ hai vùng xa nhau trong ảnh, CNN phải đi qua rất nhiều tầng.</p>
-<p class="more">Đọc thêm: <a href="https://github.com/haihpse150218/My-second-braind/blob/HEAD/vaults/dl/phep-tich-chap.md">phep-tich-chap</a> · <a href="https://github.com/haihpse150218/My-second-braind/blob/HEAD/vaults/dl/filter-va-feature-map.md">filter-va-feature-map</a> · <a href="https://github.com/haihpse150218/My-second-braind/blob/HEAD/vaults/dl/pooling.md">pooling</a> · <a href="https://github.com/haihpse150218/My-second-braind/blob/HEAD/vaults/dl/kien-truc-cnn-4-tang.md">kien-truc-cnn-4-tang</a></p>
+<p class="more">Đọc thêm: <a href="../#dl-phep-tich-chap">phep-tich-chap</a> · <a href="../#dl-filter-va-feature-map">filter-va-feature-map</a> · <a href="../#dl-pooling">pooling</a> · <a href="../#dl-kien-truc-cnn-4-tang">kien-truc-cnn-4-tang</a></p>
 </div>
 <div class="stage">
 <div class="ctl"><label for="rf">Số tầng 3 × 3</label><input type="range" id="rf" min="1" max="5" value="1"><span class="big" id="rfV"></span></div>
@@ -352,7 +352,7 @@ details p{margin:6px 0 8px;color:var(--mute)}
 <h3>Kiến trúc YOLO hiện đại</h3>
 <div class="flow"><span class="c"><b>Backbone</b><br>CNN trích đặc trưng (CSPDarknet…)</span><em>→</em><span class="c"><b>Neck</b><br>FPN/PAN trộn 3 tỷ lệ</span><em>→</em><span class="c"><b>Head</b><br>box + lớp ở mỗi tỷ lệ</span><em>→</em><span>NMS</span><em>→</em><span>Kết quả</span></div>
 <p><button class="k" data-k="neck">Neck</button> dùng ý tưởng <button class="k" data-k="fpn">FPN</button>: feature map nhỏ (tầng sâu) để bắt vật to, feature map lớn (tầng nông) để bắt vật nhỏ. Từ YOLOv8 (2023), head chuyển sang anchor-free: dự đoán thẳng box thay vì độ lệch so với anchor. YOLOv10 (2024) còn bỏ được NMS khi suy luận.</p>
-<p class="more">Đọc thêm: <a href="https://github.com/haihpse150218/My-second-braind/blob/HEAD/vaults/dl/yolo-ssd.md">yolo-ssd</a> · <a href="https://github.com/haihpse150218/My-second-braind/blob/HEAD/vaults/dl/anchor-box.md">anchor-box</a> · <a href="https://github.com/haihpse150218/My-second-braind/blob/HEAD/vaults/dl/iou-nms-map.md">iou-nms-map</a> · <a href="https://github.com/haihpse150218/My-second-braind/blob/HEAD/vaults/dl/fpn.md">fpn</a></p>
+<p class="more">Đọc thêm: <a href="../#dl-yolo-ssd">yolo-ssd</a> · <a href="../#dl-anchor-box">anchor-box</a> · <a href="../#dl-iou-nms-map">iou-nms-map</a> · <a href="../#dl-fpn">fpn</a></p>
 <div class="quiz"><h4>Tự kiểm tra</h4>
 <details><summary>YOLOv1 với S = 7, B = 2, nhưng phát hiện 80 lớp (COCO) thì đầu ra là gì?</summary><p>7 × 7 × (2·5 + 80) = 7 × 7 × 90.</p></details>
 <details><summary>Nếu đặt ngưỡng NMS quá thấp (vd. 0,3) thì chuyện gì xảy ra ở cảnh đông người?</summary><p>Hai người đứng sát nhau có box chồng lên nhau, IoU dễ vượt 0,3, nên NMS xoá nhầm một người. Ngưỡng quá cao thì lại để sót box trùng.</p></details>
@@ -402,7 +402,7 @@ details p{margin:6px 0 8px;color:var(--mute)}
 <div>
 <div class="flow" style="flex-direction:column;align-items:stretch"><span class="t">Token + positional encoding</span><span class="t"><b>Multi-head self-attention</b>: mọi token nhìn mọi token</span><span>Add & Norm</span><span class="t"><b>Feed-forward</b>: từng token tự xử lý</span><span>Add & Norm</span><span style="text-align:center">× N block</span></div>
 <p><b>So với CNN:</b> chỉ một tầng attention là token nào cũng nối được với token nào, dù xa đến đâu. Đổi lại, n token cần n × n phép so sánh.</p>
-<p class="more">Đọc thêm: <a href="https://github.com/haihpse150218/My-second-braind/blob/HEAD/vaults/dl/attention-qkv.md">attention-qkv</a> · <a href="https://github.com/haihpse150218/My-second-braind/blob/HEAD/vaults/dl/multi-head-attention.md">multi-head-attention</a> · <a href="https://github.com/haihpse150218/My-second-braind/blob/HEAD/vaults/dl/positional-encoding.md">positional-encoding</a> · <a href="https://github.com/haihpse150218/My-second-braind/blob/HEAD/vaults/dl/transformer-block.md">transformer-block</a></p>
+<p class="more">Đọc thêm: <a href="../#dl-attention-qkv">attention-qkv</a> · <a href="../#dl-multi-head-attention">multi-head-attention</a> · <a href="../#dl-positional-encoding">positional-encoding</a> · <a href="../#dl-transformer-block">transformer-block</a></p>
 </div>
 </div>
 <div class="quiz"><h4>Tự kiểm tra</h4>
@@ -458,7 +458,7 @@ details p{margin:6px 0 8px;color:var(--mute)}
 <p>CNN có sẵn <button class="k" data-k="bias">inductive bias</button>: nó "biết trước" pixel gần nhau thì liên quan. ViT gần như không giả định gì, phải tự học cả chuyện đó từ dữ liệu.</p>
 <p>Hệ quả, theo bài báo ViT gốc: chỉ train trên ImageNet (khoảng 1,3 triệu ảnh) thì ViT thua ResNet cỡ tương đương. <button class="k" data-k="pretrain">Pretrain</button> trên tập lớn hơn nhiều (ImageNet-21k, JFT-300M) thì ViT vượt lên. DeiT (2021) sau đó cho thấy train được trên ImageNet nếu dùng augmentation mạnh và distillation.</p>
 <p><b>Bài học thực tế:</b> gần như không ai train ViT từ đầu. Hãy lấy checkpoint đã pretrain rồi fine-tune.</p>
-<p class="more">Đọc thêm: <a href="https://github.com/haihpse150218/My-second-braind/blob/HEAD/vaults/dl/vit.md">vit</a></p>
+<p class="more">Đọc thêm: <a href="../#dl-vit">vit</a></p>
 </div>
 <div class="cmp" id="cv"></div>
 </div>
@@ -502,7 +502,7 @@ details p{margin:6px 0 8px;color:var(--mute)}
 <li>Bài báo RT-DETR báo cáo vượt các YOLO cùng cỡ thời đó cả về mAP lẫn FPS trên COCO, đo trên GPU T4 với TensorRT. Kết quả trên phần cứng và dữ liệu khác có thể khác.</li>
 </ol>
 <p>Hiện Ultralytics hỗ trợ cả YOLO lẫn RT-DETR nên thử cả hai trên cùng dữ liệu khá dễ.</p>
-<p class="more">Đọc thêm: <a href="https://github.com/haihpse150218/My-second-braind/blob/HEAD/vaults/dl/detr.md">detr</a> · Repo chưa có note RT-DETR.</p>
+<p class="more">Đọc thêm: <a href="../#dl-detr">detr</a> · Repo chưa có note RT-DETR.</p>
 </div>
 <div>
 <h4 style="margin:0 0 8px;font-size:17px">YOLO và DETR khác nhau ở cách ra kết quả</h4>

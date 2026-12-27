@@ -36,6 +36,8 @@
         if (!S.notesByVault.has(v)) S.notesByVault.set(v, []);
         S.notesByVault.get(v).push(n);
       }
+      // số note mỗi vault — hiện cạnh tên môn ở ô chọn môn
+      for (const v of S.idx.vaults || []) v.count = (S.notesByVault.get(v.id) || []).length;
       document.documentElement.classList.add('static-mode');
       return { mode: 'static', vaults: S.idx.vaults || [] };
     } catch {

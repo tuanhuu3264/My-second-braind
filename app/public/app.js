@@ -1,12 +1,19 @@
 const DONE = new Set(['✅']);
-const STATUS_COLOR = { '⬜': '#565f89', '🟡': '#e0af68', '✅': '#9ece6a', '🔁': '#7dcfff' };
+const STATUS_KEY = { '⬜': 'todo', '🟡': 'learning', '✅': 'done', '🔁': 'review' };
+const STATUS_VAR = { '⬜': '--todo', '🟡': '--yellow', '✅': '--green', '🔁': '--blue' };
+const STATUS_TEXT = { '⬜': 'Chưa học', '🟡': 'Đang học', '✅': 'Đã nắm', '🔁': 'Cần ôn' };
+// Màu lấy từ biến CSS của theme đang bật → đồ thị đổi màu theo sáng/tối.
+const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const statusColor = (s) => cssVar(STATUS_VAR[s] || '--todo');
+const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 // bảng màu nhận diện nhánh (chỉ cho khung làn + nhãn, không phải status).
 // Gán theo THỨ TỰ nhánh nên số nhánh bao nhiêu cũng chạy được.
 const BRANCH_PALETTE = ['#7aa2f7', '#bb9af7', '#f7768e', '#9ece6a', '#e0af68', '#7dcfff', '#ff9e64'];
 const VAULT_KEY = 'sb.vault';
+const THEME_KEY = 'sb.theme';
 
 const state = { notes: [], bySlug: new Map(), current: null, raw: '', graphMode: 'path',
-  filter: 'all', query: '', sequence: [],
+  filter: 'all', query: '', sequence: [], readOnly: false,
   vaults: [], vault: null, branchNames: {}, branchColor: {} };
 let cy = null;
 
@@ -34,10 +41,11 @@ function applyVaultConfig() {
     state.branchColor[key] = BRANCH_PALETTE[i % BRANCH_PALETTE.length];
   });
   const name = (v && v.label) || 'Second Brain';
-  document.title = `🧠 Second Brain — ${name}`;
-  const brand = $('.brand');
-  if (brand) brand.textContent = `🧠 Second Brain — ${name}`;
+  document.title = `${name} · Second Brain`;
+  const dot = $('#vault-dot');
+  if (dot) dot.style.background = (v && v.color) || 'var(--accent)';
 }
+const currentVault = () => state.vaults.find((x) => x.id === state.vault) || null;
 
 // ---------- toast ----------
 function toast(msg, type = '') {
@@ -150,7 +158,7 @@ function renderSidebar() {
     const pct = Math.round((done / all.length) * 100);
     const g = document.createElement('div');
     g.className = 'branch-group';
-    g.innerHTML = `<h3>${state.branchNames[b]} — ${done}/${all.length}</h3>
+    g.innerHTML = `<h3><span class="bname">${esc(state.branchNames[b])}</span><span class="cnt">${done}/${all.length}</span></h3>
       <div class="branch-bar"><i style="width:${pct}%"></i></div>`;
     for (const n of items) g.appendChild(noteItem(n));
     el.appendChild(g);
@@ -160,7 +168,7 @@ function renderSidebar() {
     shown += others.length;
     const g = document.createElement('div');
     g.className = 'branch-group';
-    g.innerHTML = `<h3>Khác</h3>`;
+    g.innerHTML = `<h3><span class="bname">Khác</span><span class="cnt">${others.length}</span></h3>`;
     for (const n of others) g.appendChild(noteItem(n));
     el.appendChild(g);
   }
@@ -171,7 +179,8 @@ function noteItem(n) {
   const d = document.createElement('div');
   d.className = 'note-item' + (n.slug === state.current ? ' active' : '');
   d.dataset.slug = n.slug;
-  d.innerHTML = `<span class="ord">${n.order ?? ''}</span><span>${n.status}</span><span>${n.title}</span>`;
+  d.title = STATUS_TEXT[n.status] || '';
+  d.innerHTML = `<span class="ord">${n.order ?? ''}</span><i class="st st-${STATUS_KEY[n.status] || 'todo'}"></i><span class="nt">${esc(n.title)}</span>`;
   d.onclick = () => openNote(n.slug);
   return d;
 }
@@ -180,26 +189,30 @@ function noteItem(n) {
 const COL_W = 250; // bề rộng mỗi làn nhánh
 const ROW_H = 76;  // khoảng cách dọc giữa các note
 
-const GRAPH_STYLE = [
-  // note (card bo góc): viền = trạng thái, vạch trái = nhánh
-  { selector: 'node.note', style: {
-    shape: 'round-rectangle', 'background-color': '#252a40', 'background-opacity': 0.97,
-    'border-width': 2, 'border-color': 'data(color)',
-    label: 'data(label)', color: '#c0caf5', 'font-size': 10,
-    'text-wrap': 'wrap', 'text-max-width': 132, 'text-valign': 'center', 'text-halign': 'center',
-    width: 158, height: 46, 'transition-property': 'border-width, opacity', 'transition-duration': '120ms' } },
-  { selector: 'node.note.sel', style: { 'border-color': '#7aa2f7', 'border-width': 4, 'background-color': '#2c3350' } },
-  { selector: 'node.note.hover', style: { 'border-width': 3 } },
-  // cạnh: thứ tự đọc (đậm, có mũi tên) vs liên kết chéo (mờ, đứt)
-  { selector: 'edge[dep = 1]', style: {
-    width: 2.5, 'line-color': '#7aa2f7', 'line-opacity': 0.8, 'target-arrow-color': '#7aa2f7',
-    'target-arrow-shape': 'triangle', 'arrow-scale': 1, 'curve-style': 'bezier' } },
-  { selector: 'edge[dep = 0]', style: {
-    width: 1, 'line-color': '#565f89', 'line-style': 'dashed', 'line-opacity': 0.35,
-    'target-arrow-shape': 'none', 'curve-style': 'bezier' } },
-  // làm mờ phần ngoài vùng đang hover (focus + context)
-  { selector: '.faded', style: { opacity: 0.1 } },
-];
+function graphStyle() {
+  const c = { ink: cssVar('--ink'), accent: cssVar('--accent'), node: cssVar('--node-bg'),
+    muted: cssVar('--muted'), soft: cssVar('--panel-2') };
+  return [
+    // note (card bo góc): viền = trạng thái
+    { selector: 'node.note', style: {
+      shape: 'round-rectangle', 'background-color': c.node, 'background-opacity': 0.97,
+      'border-width': 2, 'border-color': 'data(color)',
+      label: 'data(label)', color: c.ink, 'font-size': 10,
+      'text-wrap': 'wrap', 'text-max-width': 132, 'text-valign': 'center', 'text-halign': 'center',
+      width: 158, height: 46, 'transition-property': 'border-width, opacity', 'transition-duration': '120ms' } },
+    { selector: 'node.note.sel', style: { 'border-color': c.accent, 'border-width': 4, 'background-color': c.soft } },
+    { selector: 'node.note.hover', style: { 'border-width': 3 } },
+    // cạnh: thứ tự đọc (đậm, có mũi tên) vs liên kết chéo (mờ, đứt)
+    { selector: 'edge[dep = 1]', style: {
+      width: 2.5, 'line-color': c.accent, 'line-opacity': 0.8, 'target-arrow-color': c.accent,
+      'target-arrow-shape': 'triangle', 'arrow-scale': 1, 'curve-style': 'bezier' } },
+    { selector: 'edge[dep = 0]', style: {
+      width: 1, 'line-color': c.muted, 'line-style': 'dashed', 'line-opacity': 0.35,
+      'target-arrow-shape': 'none', 'curve-style': 'bezier' } },
+    // làm mờ phần ngoài vùng đang hover (focus + context)
+    { selector: '.faded', style: { opacity: 0.1 } },
+  ];
+}
 
 // Độ sâu phụ thuộc của mỗi note: entry (không tiền đề) = 0, càng cần nhiều tiền đề càng sang phải.
 function computeDepths() {
@@ -246,8 +259,7 @@ function buildGraphElements() {
         data: {
           id: n.slug,
           label: n.title,
-          color: STATUS_COLOR[n.status] || '#565f89',
-          branch: state.branchColor[n.branch] || '#565f89',
+          color: statusColor(n.status),
         },
         classes: 'note',
       });
@@ -282,7 +294,7 @@ function renderGraph() {
   cy = cytoscape({
     container: mount,
     elements,
-    style: GRAPH_STYLE,
+    style: graphStyle(),
     layout,
     wheelSensitivity: 0.2,
     minZoom: 0.2,
@@ -301,6 +313,16 @@ function renderGraph() {
   });
   cy.on('mouseout', 'node.note', () => cy.elements().removeClass('faded hover'));
 
+  // Vault lớn mà "vừa khung" thì chữ trên thẻ bé không đọc nổi → phóng tới mức đọc được,
+  // neo vào đầu lộ trình. Muốn xem toàn cảnh thì bấm "Vừa khung".
+  if (state.graphMode === 'path' && cy.zoom() < 0.5 && state.sequence.length) {
+    const first = cy.getElementById(state.sequence[0]);
+    if (first.length) {
+      cy.zoom(0.62);
+      const p = first.position();
+      cy.pan({ x: 110 - p.x * 0.62, y: cy.height() / 2 - p.y * 0.62 });
+    }
+  }
   if (state.current) highlightGraph(state.current);
 }
 
@@ -326,39 +348,162 @@ function highlightGraph(slug) {
 }
 
 // ---------- viewer / open note ----------
-async function openNote(slug) {
+// Bỏ khối YAML frontmatter ở đầu file — metadata đã hiện ở phần đầu khung đọc.
+const stripFrontmatter = (md) => String(md || '').replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---[ \t]*\r?\n?/, '');
+
+// [[slug]] · [[slug|bí danh]] · [[vault/slug]] (liên môn)
+function resolveLink(target) {
+  const t = target.trim();
+  const i = t.indexOf('/');
+  if (i > 0) {
+    const vault = t.slice(0, i), slug = t.slice(i + 1);
+    if (state.vaults.some((v) => v.id === vault)) return { vault, slug, cross: vault !== state.vault };
+  }
+  return { vault: state.vault, slug: t, cross: false };
+}
+
+function renderMarkdown(content) {
+  let html = marked.parse(stripFrontmatter(content));
+  html = html.replace(/\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/g, (_, s, alias) => {
+    const r = resolveLink(s);
+    const missing = !r.cross && !state.bySlug.has(r.slug);
+    const text = (alias || (r.cross ? r.slug : s)).trim();
+    return `<a class="wikilink${r.cross ? ' xv' : ''}${missing ? ' missing' : ''}" data-vault="${esc(r.vault)}" data-slug="${esc(r.slug)}"${missing ? ' title="Chưa có note này"' : ''}>${text}</a>`;
+  });
+  return html;
+}
+
+function renderMeta(meta) {
+  const box = $('#note-meta');
+  if (!meta) { box.hidden = true; return; }
+  const v = currentVault();
+  const parts = [];
+  if (v) parts.push(`<span class="tag vault" style="background:${esc(v.color || '#7aa2f7')}">${esc(v.label)}</span>`);
+  if (meta.branch) parts.push(`<span class="tag" title="${esc(state.branchNames[meta.branch] || '')}">Nhánh ${esc(meta.branch)}${meta.order != null ? ' · #' + meta.order : ''}</span>`);
+  parts.push(`<span class="tag status"><i class="st st-${STATUS_KEY[meta.status] || 'todo'}"></i>${STATUS_TEXT[meta.status] || ''}</span>`);
+  for (const t of (meta.tags || []).slice(0, 6)) parts.push(`<span class="tag">#${esc(t)}</span>`);
+  const date = meta.updated || meta.created;
+  if (date) parts.push(`<span class="muted">${esc(date)}</span>`);
+  box.innerHTML = parts.join('');
+  box.hidden = false;
+}
+
+function backlinksHtml(slug) {
+  const refs = state.notes.filter((n) => n.slug !== slug &&
+    ((n.links || []).includes(slug) || (n.prev || []).includes(slug) || (n.next || []).includes(slug)));
+  if (!refs.length) return '';
+  return `<section class="backlinks"><h4>Được nhắc tới từ ${refs.length} note</h4><div class="bl">${
+    refs.map((n) => `<a class="wikilink-bl" data-slug="${esc(n.slug)}">${esc(n.title)}</a>`).join('')}</div></section>`;
+}
+
+// hash dạng  #<vault>-<slug>  (chỉ chữ, số, gạch nối → chép link gửi người khác được)
+function setHash(h) {
+  try { history.replaceState(null, '', h ? '#' + h : location.pathname + location.search); } catch { /* sandbox */ }
+}
+function setMobilePanel(name) {
+  document.body.dataset.mpanel = name;
+  document.querySelectorAll('#mnav [data-mpanel]').forEach((b) =>
+    b.classList.toggle('active', b.dataset.mpanel === name));
+  if (name === 'graph' && cy) { cy.resize(); if (state.current) highlightGraph(state.current); }
+}
+
+async function openNote(slug, opts = {}) {
   const res = await api(`/api/note/${slug}`);
-  if (!res.ok) return;
+  if (!res.ok) { toast('Không mở được note: ' + slug, 'err'); return; }
   const { content } = await res.json();
   state.current = slug;
   state.raw = content;
 
   const meta = state.bySlug.get(slug);
-  $('#note-title').textContent = meta ? `${meta.status} ${meta.title}` : slug;
+  $('#note-title').textContent = meta ? meta.title : slug;
   if (meta) $('#status-select').value = meta.status;
+  $('#status-select').hidden = state.readOnly;
+  renderMeta(meta);
 
-  let html = marked.parse(content);
-  html = html.replace(/\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/g, (_, s, alias) =>
-    `<a class="wikilink" data-slug="${s.trim()}">${(alias || s).trim()}</a>`);
   const viewer = $('#viewer');
-  viewer.innerHTML = html;
+  viewer.innerHTML = renderMarkdown(content) + backlinksHtml(slug);
+  // H1 đầu bài trùng tiêu đề đã hiện ở đầu khung → bỏ cho đỡ lặp
+  const h1 = viewer.querySelector(':scope > h1:first-child');
+  if (h1 && meta && h1.textContent.trim() === meta.title.trim()) h1.remove();
+  // bảng rộng cuộn ngang trong khung riêng, không đẩy vỡ cột đọc
+  viewer.querySelectorAll(':scope > table').forEach((t) => {
+    const w = document.createElement('div');
+    w.className = 'tbl-wrap';
+    t.replaceWith(w);
+    w.appendChild(t);
+  });
+  viewer.querySelectorAll('a[href^="http"]').forEach((a) => { a.target = '_blank'; a.rel = 'noopener'; });
   viewer.querySelectorAll('a.wikilink').forEach((a) => {
     a.onclick = () => {
-      const t = a.dataset.slug;
+      const { vault, slug: t } = a.dataset;
+      if (vault && vault !== state.vault) return window.SBApp.gotoNote(vault, t);
       if (state.bySlug.has(t)) openNote(t);
       else toast('Chưa có note: ' + t, 'err');
     };
   });
+  viewer.querySelectorAll('a.wikilink-bl').forEach((a) => { a.onclick = () => openNote(a.dataset.slug); });
+  viewer.scrollTop = 0;
 
   $('#editor').hidden = true;
   $('#viewer').hidden = false;
-  $('#btn-edit').hidden = false;
+  $('#btn-edit').hidden = state.readOnly;
   $('#btn-save').hidden = true;
+  $('#btn-copylink').hidden = false;
   updateNav(slug);
 
   document.querySelectorAll('.note-item').forEach((e) =>
     e.classList.toggle('active', e.dataset.slug === slug));
+  const active = document.querySelector('.note-item.active');
+  if (active) active.scrollIntoView({ block: 'nearest' });
   highlightGraph(slug);
+  setHash(`${state.vault}-${slug}`);
+  if (!opts.keepPanel) setMobilePanel('read');
+}
+
+// Màn chào: tổng quan môn đang chọn + lối vào nhanh.
+function renderWelcome() {
+  const v = currentVault();
+  const total = state.notes.length;
+  const count = (st) => state.notes.filter((n) => n.status === st).length;
+  const done = count('✅');
+  const groups = {};
+  for (const n of state.notes) if (n.branch) (groups[n.branch] ||= []).push(n);
+  const rows = Object.keys(state.branchNames).filter((b) => groups[b]).map((b) => {
+    const all = groups[b], d = all.filter((n) => DONE.has(n.status)).length;
+    const label = ((v && v.branches) || {})[b] || '';
+    return `<li><b>${esc(b)}</b><span>${esc(label)}</span><span class="pbar"><i style="width:${Math.round((d / all.length) * 100)}%;background:var(--green)"></i></span><span class="pnum">${d}/${all.length}</span></li>`;
+  }).join('');
+  const resume = state.sequence.find((s) => state.bySlug.get(s)?.status === '🟡')
+    || state.sequence.find((s) => !DONE.has(state.bySlug.get(s)?.status));
+  $('#note-title').textContent = v ? v.label : 'Second Brain';
+  $('#note-meta').hidden = true;
+  $('#btn-copylink').hidden = true;
+  $('#btn-edit').hidden = true;
+  $('#status-select').hidden = true;
+  $('#note-nav').hidden = true;
+  $('#editor').hidden = true;
+  const viewer = $('#viewer');
+  viewer.hidden = false;
+  viewer.innerHTML = `<div class="welcome">
+    <div class="w-kicker"><span class="vdot" style="background:${esc((v && v.color) || '#7aa2f7')}"></span>Môn đang chọn</div>
+    <h1>${esc(v ? v.label : 'Second Brain')}</h1>
+    <p class="w-sub">${total} note nguyên tử, xếp theo lộ trình ${Object.keys(groups).length} nhánh. Chọn một note ở cột lộ trình hoặc trên đồ thị để đọc.</p>
+    <div class="w-stats">
+      <div class="w-stat"><b>${total}</b><span>note</span></div>
+      <div class="w-stat"><b>${done}</b><span>đã nắm</span></div>
+      <div class="w-stat"><b>${count('🟡')}</b><span>đang học</span></div>
+      <div class="w-stat"><b>${total ? Math.round((done / total) * 100) : 0}%</b><span>tiến độ</span></div>
+    </div>
+    <div class="w-actions">
+      ${state.sequence.length ? '<button class="primary" data-go="first">▶ Bắt đầu từ note đầu</button>' : ''}
+      ${resume && resume !== state.sequence[0] ? `<button data-go="resume" title="${esc(state.bySlug.get(resume)?.title || '')}">↪ Học tiếp: ${esc(state.bySlug.get(resume)?.title || resume)}</button>` : ''}
+    </div>
+    ${rows ? `<ul class="w-branches">${rows}</ul>` : ''}
+    <p class="w-tip"><kbd>←</kbd> <kbd>→</kbd> chuyển note theo lộ trình · <kbd>/</kbd> lọc trong môn · <kbd>Ctrl</kbd> <kbd>K</kbd> tìm toàn kho</p>
+  </div>`;
+  const go = (sel, slug) => { const b = viewer.querySelector(sel); if (b && slug) b.onclick = () => openNote(slug); };
+  go('[data-go="first"]', state.sequence[0]);
+  go('[data-go="resume"]', resume);
 }
 
 // ---------- điều hướng Trước / Sau theo lộ trình ----------
@@ -708,32 +853,34 @@ $('#import-save').onclick = async () => {
 // ---------- vault switcher ----------
 function renderVaultSwitcher() {
   const box = $('#vault-switch');
-  if (!box || state.vaults.length < 2) return;
-  box.innerHTML = '';
+  const sel = $('#vault-select');
+  if (!box || !sel || state.vaults.length < 2) return;
+  sel.innerHTML = '';
   for (const v of state.vaults) {
-    const b = document.createElement('button');
-    b.textContent = v.label;
-    b.className = v.id === state.vault ? 'active' : '';
-    b.onclick = () => switchVault(v.id);
-    box.appendChild(b);
+    const o = document.createElement('option');
+    o.value = v.id;
+    o.textContent = v.count != null ? `${v.label} · ${v.count}` : v.label;
+    sel.appendChild(o);
   }
+  sel.value = state.vault;
+  sel.onchange = () => switchVault(sel.value);
   box.hidden = false;
 }
 
 async function switchVault(id) {
   if (id === state.vault) return;
   state.vault = id;
-  localStorage.setItem(VAULT_KEY, id);
+  try { localStorage.setItem(VAULT_KEY, id); } catch { /* storage bị chặn */ }
   // đổi vault → note đang mở không còn ý nghĩa
   state.current = null;
   state.raw = '';
-  $('#note-title').textContent = 'Chọn một note';
-  $('#viewer').innerHTML =
-    '<div class="empty-state"><div class="es-icon">🧠</div><p>Chọn một note ở cột trái để bắt đầu học.</p></div>';
-  $('#note-nav').hidden = true;
+  state.query = '';
+  $('#search').value = '';
   applyVaultConfig();
   renderVaultSwitcher();
   await loadNotes();
+  renderWelcome();
+  setHash(id);
 }
 
 // Cho views.js điều khiển: mở note ở vault bất kỳ, đổi vault.
@@ -742,13 +889,61 @@ window.SBApp = {
   async gotoVault(id) {
     if (window.SBViews) window.SBViews.setTab('learn');
     await switchVault(id);
+    setMobilePanel('list');
   },
+  setHash,
+  currentHash: () => (state.current ? `${state.vault}-${state.current}` : state.vault || ''),
+  refreshTheme: () => renderGraph(),
   async gotoNote(vault, slug) {
     if (window.SBViews) window.SBViews.setTab('learn');
     if (vault && vault !== state.vault) await switchVault(vault);
     await openNote(slug);
   },
 };
+
+// ---------- theme sáng / tối ----------
+function applyTheme(t) {
+  document.documentElement.dataset.theme = t;
+  const b = $('#btn-theme');
+  if (b) b.textContent = t === 'light' ? '☀️' : '🌙';
+}
+$('#btn-theme').onclick = () => {
+  const t = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+  try { localStorage.setItem(THEME_KEY, t); } catch { /* storage bị chặn */ }
+  applyTheme(t);
+  renderGraph();                                   // đồ thị đọc màu từ biến CSS
+  if (window.SBViews && window.SBViews.refreshTheme) window.SBViews.refreshTheme();
+};
+applyTheme(document.documentElement.dataset.theme || 'dark');
+
+// ---------- chép link note ----------
+$('#btn-copylink').onclick = async () => {
+  try { await navigator.clipboard.writeText(location.href); toast('Đã chép link note', 'ok'); }
+  catch { toast('Không chép được — hãy chép từ thanh địa chỉ', 'err'); }
+};
+
+// ---------- panel trên điện thoại ----------
+document.querySelectorAll('#mnav [data-mpanel]').forEach((b) => {
+  b.onclick = () => setMobilePanel(b.dataset.mpanel);
+});
+
+// ---------- định tuyến theo hash ----------
+const TAB_HASH = { 'lien-mon': 'cross', dashboard: 'dash', timeline: 'time' };
+async function route() {
+  let h = '';
+  try { h = decodeURIComponent(location.hash.slice(1)); } catch { return; }
+  if (!h) return;
+  if (TAB_HASH[h]) { if (window.SBViews) window.SBViews.setTab(TAB_HASH[h]); return; }
+  // vault id dài nhất khớp trước, phòng khi id này là tiền tố của id kia
+  const v = [...state.vaults].sort((a, b) => b.id.length - a.id.length)
+    .find((x) => h === x.id || h.startsWith(x.id + '-'));
+  if (!v) return;
+  const slug = h.slice(v.id.length + 1);
+  if (window.SBViews) window.SBViews.setTab('learn', true);
+  if (v.id !== state.vault) await switchVault(v.id);
+  if (slug && slug !== state.current && state.bySlug.has(slug)) await openNote(slug);
+}
+window.addEventListener('hashchange', route);
 
 async function init() {
   let mode = 'server';
@@ -758,7 +953,8 @@ async function init() {
     const vaults = boot ? boot.vaults : (await (await fetch('/api/vaults')).json()).vaults || [];
     mode = boot ? boot.mode : 'server';
     state.vaults = vaults;
-    const saved = localStorage.getItem(VAULT_KEY);
+    let saved = null;
+    try { saved = localStorage.getItem(VAULT_KEY); } catch { /* storage bị chặn */ }
     state.vault = vaults.some((v) => v.id === saved) ? saved : (vaults[0] && vaults[0].id) || null;
     applyVaultConfig();
     renderVaultSwitcher();
@@ -767,10 +963,17 @@ async function init() {
   }
   if (mode === 'static') {
     // Không có server → ẩn mọi nút ghi để không bấm vào rồi báo lỗi khó hiểu.
+    state.readOnly = true;
     for (const n of document.querySelectorAll('.rw-only, #btn-edit, #status-select')) n.hidden = true;
-    toast('Chế độ chỉ đọc (index.json tĩnh)');
+    $('#ro-badge').hidden = false;
+  }
+  if (mode === 'none') {
+    $('#sidebar-list').innerHTML = '<div class="no-match">Không nạp được dữ liệu. Trang cần được phục vụ qua HTTP (không mở bằng file://) và có <code>index.json</code> bên cạnh.</div>';
+    return;
   }
   await loadNotes();
+  renderWelcome();
+  await route();
 }
 
 init();
